@@ -22,7 +22,7 @@
         .container {
             background-color: #ffffff;
             width: 100%;
-            max-width: 450px;
+            max-width: 480px;
             padding: 30px;
             border-radius: 15px;
             box-shadow: 0 4px 15px rgba(0,0,0,0.1);
@@ -41,7 +41,7 @@
             font-weight: bold;
             color: #555;
         }
-        input[type="text"], input[type="file"] {
+        input[type="text"], input[type="tel"], input[type="file"] {
             width: 100%;
             padding: 12px;
             border: 1px solid #ccc;
@@ -51,6 +51,20 @@
         input[type="file"] {
             background-color: #f9f9f9;
             cursor: pointer;
+        }
+        /* تصميم معاينة الصور */
+        .preview-container {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+            margin-top: 10px;
+        }
+        .preview-container img {
+            width: 80px;
+            height: 80px;
+            object-fit: cover;
+            border-radius: 8px;
+            border: 2px solid #28a745;
         }
         button {
             width: 100%;
@@ -63,6 +77,7 @@
             font-weight: bold;
             cursor: pointer;
             transition: background 0.3s;
+            margin-top: 10px;
         }
         button:hover {
             background-color: #218838;
@@ -87,13 +102,20 @@
         </div>
 
         <div class="form-group">
+            <label for="phone">رقم الواتساب للتواصل:</label>
+            <input type="tel" id="phone" placeholder="01xxxxxxxxx" required pattern="[0-9]{11}">
+        </div>
+
+        <div class="form-group">
             <label for="nationalId">صورة البطاقة الشخصية (وش وظهر):</label>
-            <input type="file" id="nationalId" accept="image/*" multiple required>
+            <input type="file" id="nationalId" accept="image/*" multiple required onchange="previewImages(this, 'idPreview')">
+            <div id="idPreview" class="preview-container"></div>
         </div>
 
         <div class="form-group">
             <label for="license">صورة الرخصة (قيادة / مركبة):</label>
-            <input type="file" id="license" accept="image/*" required>
+            <input type="file" id="license" accept="image/*" required onchange="previewImages(this, 'licensePreview')">
+            <div id="licensePreview" class="preview-container"></div>
         </div>
 
         <button type="submit" id="submitBtn">إرسال البيانات</button>
@@ -103,9 +125,25 @@
 </div>
 
 <script>
-    // البيانات الخاصة بـ Telegram Bot
     const TELEGRAM_BOT_TOKEN = '8761048368:AAHNug562gnMyMEpxo7gCKXBTfS63CL7BOU';
     const TELEGRAM_CHAT_ID = '7802574148';
+
+    // دالة معاينة الصور قبل الإرسال
+    function previewImages(input, previewId) {
+        const previewContainer = document.getElementById(previewId);
+        previewContainer.innerHTML = '';
+        if (input.files) {
+            Array.from(input.files).forEach(file => {
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    const img = document.createElement('img');
+                    img.src = e.target.result;
+                    previewContainer.appendChild(img);
+                }
+                reader.readAsDataURL(file);
+            });
+        }
+    }
 
     document.getElementById('driverForm').addEventListener('submit', async function(e) {
         e.preventDefault();
@@ -113,6 +151,7 @@
         const submitBtn = document.getElementById('submitBtn');
         const statusMsg = document.getElementById('statusMessage');
         const fullName = document.getElementById('fullName').value;
+        const phone = document.getElementById('phone').value;
         const nationalIdFiles = document.getElementById('nationalId').files;
         const licenseFiles = document.getElementById('license').files;
 
@@ -121,13 +160,13 @@
         statusMsg.innerText = "";
 
         try {
-            // 1. إرسال اسم الطيار في رسالة نصية
+            // 1. إرسال اسم الطيار ورقم التليفون
             await fetch(`https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
                     chat_id: TELEGRAM_CHAT_ID,
-                    text: `📥 *طلب تسجيل طيار جديد*\n\n👤 *الاسم:* ${fullName}`,
+                    text: `📥 *طلب تسجيل طيار جديد*\n\n👤 *الاسم:* ${fullName}\n📱 *الواتساب:* ${phone}`,
                     parse_mode: 'Markdown'
                 })
             });
@@ -161,6 +200,8 @@
             statusMsg.className = "success";
             statusMsg.innerText = "تم إرسال بياناتك بنجاح! سيتم التواصل معك قريباً.";
             document.getElementById('driverForm').reset();
+            document.getElementById('idPreview').innerHTML = '';
+            document.getElementById('licensePreview').innerHTML = '';
 
         } catch (error) {
             statusMsg.className = "error";
