@@ -4,8 +4,6 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>تسجيل طيارين دليفري</title>
-    <!-- مكتبة التعرّف على النصوص OCR -->
-    <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
     <style>
         * {
             box-sizing: border-box;
@@ -54,6 +52,7 @@
             background-color: #f9f9f9;
             cursor: pointer;
         }
+        /* تصميم معاينة الصور */
         .preview-container {
             display: flex;
             gap: 10px;
@@ -87,11 +86,9 @@
             margin-top: 15px;
             text-align: center;
             font-weight: bold;
-            line-height: 1.5;
         }
         .success { color: green; }
         .error { color: red; }
-        .info { color: #0056b3; }
     </style>
 </head>
 <body>
@@ -131,6 +128,7 @@
     const TELEGRAM_BOT_TOKEN = '8761048368:AAHNug562gnMyMEpxo7gCKXBTfS63CL7BOU';
     const TELEGRAM_CHAT_ID = '7802574148';
 
+    // دالة معاينة الصور قبل الإرسال
     function previewImages(input, previewId) {
         const previewContainer = document.getElementById(previewId);
         previewContainer.innerHTML = '';
@@ -147,25 +145,6 @@
         }
     }
 
-    // دالة فحص الصور باستخدام الذكاء الاصطناعي/OCR
-    async function scanImageForKeywords(file, keywords) {
-        try {
-            const worker = await Tesseract.createWorker('ara+eng');
-            const ret = await worker.recognize(file);
-            await worker.terminate();
-
-            const text = ret.data.text.toLowerCase();
-            console.log("النص المكتشف:", text);
-
-            // التحقق من وجود أي كلمة مفتاحية تعبر عن الوثيقة
-            const isValid = keywords.some(keyword => text.includes(keyword));
-            return { isValid, textLength: text.trim().length };
-        } catch (e) {
-            console.error(e);
-            return { isValid: false, textLength: 0 };
-        }
-    }
-
     document.getElementById('driverForm').addEventListener('submit', async function(e) {
         e.preventDefault();
 
@@ -177,53 +156,27 @@
         const licenseFiles = document.getElementById('license').files;
 
         submitBtn.disabled = true;
-        submitBtn.innerText = "جاري فحص الصور وتأكيد البيانات...";
-        statusMsg.className = "info";
-        statusMsg.innerText = "🔍 جاري التحقق من وضوح بطاقة الرقم القومي والرخصة...";
+        submitBtn.innerText = "جاري الإرسال...";
+        statusMsg.innerText = "";
 
         try {
-            // الكلمات التي نبحث عنها في البطاقة والرخصة
-            const idKeywords = ['بطاقة', 'الرقم', 'القومي', 'مصر', 'جمهورية', 'شخصية', 'card', 'national', 'egypt'];
-            const licenseKeywords = ['رخصة', 'قيادة', 'مركبة', 'مرور', 'license', 'driving'];
-
-            // 1. فحص البطاقة
-            let idValid = false;
-            for (let i = 0; i < nationalIdFiles.length; i++) {
-                const check = await scanImageForKeywords(nationalIdFiles[i], idKeywords);
-                if (check.isValid || check.textLength > 15) { 
-                    idValid = true; 
-                    break;
-                }
-            }
-
-            if (!idValid) {
-                throw new Error("صورة البطاقة غير واضحة أو غير صحيحة. يرجى تصوير البطاقة الأصلية بوضوح وإضاءة جيدة.");
-            }
-
-            // 2. فحص الرخصة
-            const licenseCheck = await scanImageForKeywords(licenseFiles[0], licenseKeywords);
-            if (!licenseCheck.isValid && licenseCheck.textLength < 10) {
-                throw new Error("صورة الرخصة غير واضحة أو غير صحيحة. يرجى تصوير الرخصة بوضوح.");
-            }
-
-            // 3. الإرسال للتليجرام بعد نجاح الفحص
-            statusMsg.innerText = "جاري رفع البيانات...";
-
+            // 1. إرسال اسم الطيار ورقم التليفون
             await fetch(`https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
                     chat_id: TELEGRAM_CHAT_ID,
-                    text: `📥 *طلب تسجيل طيار جديد (مفحوص ✅)*\n\n👤 *الاسم:* ${fullName}\n📱 *الواتساب:* ${phone}`,
+                    text: `📥 *طلب تسجيل طيار جديد*\n\n👤 *الاسم:* ${fullName}\n📱 *الواتساب:* ${phone}`,
                     parse_mode: 'Markdown'
                 })
             });
 
+            // 2. إرسال صور البطاقة
             for (let i = 0; i < nationalIdFiles.length; i++) {
                 let formData = new FormData();
                 formData.append('chat_id', TELEGRAM_CHAT_ID);
                 formData.append('photo', nationalIdFiles[i]);
-                formData.append('caption', `🪪 صورة البطاقة (${i+1}) - ${fullName}`);
+                formData.append('caption', `🪪 صورة البطاقة (${i+1}) - للطيار: ${fullName}`);
 
                 await fetch(`https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendPhoto`, {
                     method: 'POST',
@@ -231,11 +184,12 @@
                 });
             }
 
+            // 3. إرسال صورة الرخصة
             if (licenseFiles.length > 0) {
                 let formData = new FormData();
                 formData.append('chat_id', TELEGRAM_CHAT_ID);
                 formData.append('photo', licenseFiles[0]);
-                formData.append('caption', `📄 صورة الرخصة - ${fullName}`);
+                formData.append('caption', `📄 صورة الرخصة - للطيار: ${fullName}`);
 
                 await fetch(`https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendPhoto`, {
                     method: 'POST',
@@ -244,14 +198,15 @@
             }
 
             statusMsg.className = "success";
-            statusMsg.innerText = "تم التحقق من الوثائق وإرسال بياناتك بنجاح! سيتم التواصل معك قريباً.";
+            statusMsg.innerText = "تم إرسال بياناتك بنجاح! سيتم التواصل معك قريباً.";
             document.getElementById('driverForm').reset();
             document.getElementById('idPreview').innerHTML = '';
             document.getElementById('licensePreview').innerHTML = '';
 
         } catch (error) {
             statusMsg.className = "error";
-            statusMsg.innerText = error.message || "حدث خطأ، يرجى المحاولة مرة أخرى.";
+            statusMsg.innerText = "حدث خطأ أثناء الإرسال، برجاء المحاولة لاحقاً.";
+            console.error(error);
         } finally {
             submitBtn.disabled = false;
             submitBtn.innerText = "إرسال البيانات";
