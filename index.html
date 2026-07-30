@@ -157,31 +157,29 @@
         submitBtn.innerText = "جاري الإرسال...";
         statusMsg.innerText = "";
 
-        // تحويل الرقم لصيغة دولية للواتساب (مصر +20)
-        let formattedPhone = phone;
-        if (phone.startsWith('0')) {
-            formattedPhone = '2' + phone;
+        // تجهيز رقم الواتساب بالصيغة الدولية (+20 لمصر)
+        let cleanPhone = phone.replace(/\D/g, '');
+        if (cleanPhone.startsWith('0')) {
+            cleanPhone = '2' + cleanPhone;
         }
 
-        // تجهيز رابط الواتساب للموافقة أو الرفض
-        const whatsappUrl = `https://wa.me/${formattedPhone}`;
-        const rejectMsg = encodeURIComponent(`أهلاً بك يا ${fullName}، يرجى إعادة تصوير البطاقة والرخصة بوضوح وإعادة رفعها عبر الرابط.`);
-        const rejectWhatsappUrl = `https://wa.me/${formattedPhone}?text=${rejectMsg}`;
+        const waDirectUrl = `https://api.whatsapp.com/send?phone=${cleanPhone}`;
+        const waRejectUrl = `https://api.whatsapp.com/send?phone=${cleanPhone}&text=${encodeURIComponent('أهلاً بك، يرجى إعادة تصوير البطاقة والرخصة بوضوح وإعادة رفعها عبر الرابط.')}`;
 
-        // أزرار التحكم في الرسالة
+        // أزرار التفاعل تحت الرسالة في تلجرام
         const replyMarkup = {
             inline_keyboard: [
                 [
-                    { text: "💬 تواصل/قبول عبر الواتساب", url: whatsappUrl }
+                    { text: "💬 فتح شات الواتساب", url: waDirectUrl }
                 ],
                 [
-                    { text: "🔴 إرسال طلب إعادة التصوير", url: rejectWhatsappUrl }
+                    { text: "🔴 طلب إعادة التصوير", url: waRejectUrl }
                 ]
             ]
         };
 
         try {
-            // 1. إرسال بيانات الطيار مع الأزرار
+            // 1. إرسال بيانات الطيار النصية مع الأزرار التفاعلية
             await fetch(`https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
@@ -198,7 +196,7 @@
                 let formData = new FormData();
                 formData.append('chat_id', TELEGRAM_CHAT_ID);
                 formData.append('photo', nationalIdFiles[i]);
-                formData.append('caption', `🪪 صورة البطاقة (${i+1}) - للطيار: ${fullName}`);
+                formData.append('caption', `🪪 صورة البطاقة (${i+1}) - ${fullName}`);
 
                 await fetch(`https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendPhoto`, {
                     method: 'POST',
@@ -211,7 +209,7 @@
                 let formData = new FormData();
                 formData.append('chat_id', TELEGRAM_CHAT_ID);
                 formData.append('photo', licenseFiles[0]);
-                formData.append('caption', `📄 صورة الرخصة - للطيار: ${fullName}`);
+                formData.append('caption', `📄 صورة الرخصة - ${fullName}`);
 
                 await fetch(`https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendPhoto`, {
                     method: 'POST',
