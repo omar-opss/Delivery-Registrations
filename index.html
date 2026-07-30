@@ -52,7 +52,6 @@
             background-color: #f9f9f9;
             cursor: pointer;
         }
-        /* تصميم معاينة الصور */
         .preview-container {
             display: flex;
             gap: 10px;
@@ -128,7 +127,6 @@
     const TELEGRAM_BOT_TOKEN = '8761048368:AAHNug562gnMyMEpxo7gCKXBTfS63CL7BOU';
     const TELEGRAM_CHAT_ID = '7802574148';
 
-    // دالة معاينة الصور قبل الإرسال
     function previewImages(input, previewId) {
         const previewContainer = document.getElementById(previewId);
         previewContainer.innerHTML = '';
@@ -151,7 +149,7 @@
         const submitBtn = document.getElementById('submitBtn');
         const statusMsg = document.getElementById('statusMessage');
         const fullName = document.getElementById('fullName').value;
-        const phone = document.getElementById('phone').value;
+        let phone = document.getElementById('phone').value;
         const nationalIdFiles = document.getElementById('nationalId').files;
         const licenseFiles = document.getElementById('license').files;
 
@@ -159,15 +157,39 @@
         submitBtn.innerText = "جاري الإرسال...";
         statusMsg.innerText = "";
 
+        // تحويل الرقم لصيغة دولية للواتساب (مصر +20)
+        let formattedPhone = phone;
+        if (phone.startsWith('0')) {
+            formattedPhone = '2' + phone;
+        }
+
+        // تجهيز رابط الواتساب للموافقة أو الرفض
+        const whatsappUrl = `https://wa.me/${formattedPhone}`;
+        const rejectMsg = encodeURIComponent(`أهلاً بك يا ${fullName}، يرجى إعادة تصوير البطاقة والرخصة بوضوح وإعادة رفعها عبر الرابط.`);
+        const rejectWhatsappUrl = `https://wa.me/${formattedPhone}?text=${rejectMsg}`;
+
+        // أزرار التحكم في الرسالة
+        const replyMarkup = {
+            inline_keyboard: [
+                [
+                    { text: "💬 تواصل/قبول عبر الواتساب", url: whatsappUrl }
+                ],
+                [
+                    { text: "🔴 إرسال طلب إعادة التصوير", url: rejectWhatsappUrl }
+                ]
+            ]
+        };
+
         try {
-            // 1. إرسال اسم الطيار ورقم التليفون
+            // 1. إرسال بيانات الطيار مع الأزرار
             await fetch(`https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
                     chat_id: TELEGRAM_CHAT_ID,
                     text: `📥 *طلب تسجيل طيار جديد*\n\n👤 *الاسم:* ${fullName}\n📱 *الواتساب:* ${phone}`,
-                    parse_mode: 'Markdown'
+                    parse_mode: 'Markdown',
+                    reply_markup: replyMarkup
                 })
             });
 
