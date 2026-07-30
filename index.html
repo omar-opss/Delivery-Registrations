@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>تسجيل طيارين دليفري</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            margin: 0;
+            padding: 0;
+        }
+        body {
+            background-color: #f4f7f6;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            padding: 20px;
+        }
+        .container {
+            background-color: #ffffff;
+            width: 100%;
+            max-width: 450px;
+            padding: 30px;
+            border-radius: 15px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+        }
+        h2 {
+            text-align: center;
+            color: #333;
+            margin-bottom: 25px;
+        }
+        .form-group {
+            margin-bottom: 20px;
+        }
+        label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: bold;
+            color: #555;
+        }
+        input[type="text"], input[type="file"] {
+            width: 100%;
+            padding: 12px;
+            border: 1px solid #ccc;
+            border-radius: 8px;
+            font-size: 14px;
+        }
+        input[type="file"] {
+            background-color: #f9f9f9;
+            cursor: pointer;
+        }
+        button {
+            width: 100%;
+            padding: 14px;
+            background-color: #28a745;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            font-size: 16px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: background 0.3s;
+        }
+        button:hover {
+            background-color: #218838;
+        }
+        #statusMessage {
+            margin-top: 15px;
+            text-align: center;
+            font-weight: bold;
+        }
+        .success { color: green; }
+        .error { color: red; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h2>تسجيل طيار جديد 🛵</h2>
+    <form id="driverForm">
+        <div class="form-group">
+            <label for="fullName">الاسم بالكامل:</label>
+            <input type="text" id="fullName" placeholder="اكتب اسمك الثلاثي" required>
+        </div>
+
+        <div class="form-group">
+            <label for="nationalId">صورة البطاقة الشخصية (وش وظهر):</label>
+            <input type="file" id="nationalId" accept="image/*" multiple required>
+        </div>
+
+        <div class="form-group">
+            <label for="license">صورة الرخصة (قيادة / مركبة):</label>
+            <input type="file" id="license" accept="image/*" required>
+        </div>
+
+        <button type="submit" id="submitBtn">إرسال البيانات</button>
+    </form>
+    
+    <div id="statusMessage"></div>
+</div>
+
+<script>
+    // البيانات الخاصة بـ Telegram Bot
+    const TELEGRAM_BOT_TOKEN = '8761048368:AAHNug562gnMyMEpxo7gCKXBTfS63CL7BOU';
+    const TELEGRAM_CHAT_ID = '7802574148';
+
+    document.getElementById('driverForm').addEventListener('submit', async function(e) {
+        e.preventDefault();
+
+        const submitBtn = document.getElementById('submitBtn');
+        const statusMsg = document.getElementById('statusMessage');
+        const fullName = document.getElementById('fullName').value;
+        const nationalIdFiles = document.getElementById('nationalId').files;
+        const licenseFiles = document.getElementById('license').files;
+
+        submitBtn.disabled = true;
+        submitBtn.innerText = "جاري الإرسال...";
+        statusMsg.innerText = "";
+
+        try {
+            // 1. إرسال اسم الطيار في رسالة نصية
+            await fetch(`https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    chat_id: TELEGRAM_CHAT_ID,
+                    text: `📥 *طلب تسجيل طيار جديد*\n\n👤 *الاسم:* ${fullName}`,
+                    parse_mode: 'Markdown'
+                })
+            });
+
+            // 2. إرسال صور البطاقة
+            for (let i = 0; i < nationalIdFiles.length; i++) {
+                let formData = new FormData();
+                formData.append('chat_id', TELEGRAM_CHAT_ID);
+                formData.append('photo', nationalIdFiles[i]);
+                formData.append('caption', `🪪 صورة البطاقة (${i+1}) - للطيار: ${fullName}`);
+
+                await fetch(`https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendPhoto`, {
+                    method: 'POST',
+                    body: formData
+                });
+            }
+
+            // 3. إرسال صورة الرخصة
+            if (licenseFiles.length > 0) {
+                let formData = new FormData();
+                formData.append('chat_id', TELEGRAM_CHAT_ID);
+                formData.append('photo', licenseFiles[0]);
+                formData.append('caption', `📄 صورة الرخصة - للطيار: ${fullName}`);
+
+                await fetch(`https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendPhoto`, {
+                    method: 'POST',
+                    body: formData
+                });
+            }
+
+            statusMsg.className = "success";
+            statusMsg.innerText = "تم إرسال بياناتك بنجاح! سيتم التواصل معك قريباً.";
+            document.getElementById('driverForm').reset();
+
+        } catch (error) {
+            statusMsg.className = "error";
+            statusMsg.innerText = "حدث خطأ أثناء الإرسال، برجاء المحاولة لاحقاً.";
+            console.error(error);
+        } finally {
+            submitBtn.disabled = false;
+            submitBtn.innerText = "إرسال البيانات";
+        }
+    });
+</script>
+
+</body>
+</html>
